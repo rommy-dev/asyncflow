@@ -1,0 +1,180 @@
+# ==================================
+# Python
+# ==================================
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python cache
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Build / distribution
+build/
+dist/
+*.egg-info/
+.eggs/
+
+
+# ==================================
+# uv package manager
+# ==================================
+
+# uv lock file (à garder normalement)
+# uv.lock
+
+# uv cache
+/.uv/
+
+
+# ==================================
+# Environment variables
+# ==================================
+
+.env
+.env.*
+!.env.example
+
+
+# ==================================
+# FastAPI / Application
+# ==================================
+
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+
+# Application runtime files
+run/
+
+
+# ==================================
+# Uploads utilisateurs
+# ==================================
+
+# Fichiers envoyés par les utilisateurs
+uploads/
+storage/
+media/
+
+# Résultats générés par les workers
+results/
+outputs/
+
+
+# ==================================
+# Celery
+# ==================================
+
+celerybeat-schedule
+celerybeat.pid
+
+*.pid
+
+
+# ==================================
+# PostgreSQL
+# ==================================
+
+# Volumes Docker PostgreSQL
+postgres_data/
+pgdata/
+
+# Dumps locaux
+*.sql
+*.dump
+*.backup
+
+
+# ==================================
+# Redis
+# ==================================
+
+redis_data/
+
+
+# ==================================
+# Docker
+# ==================================
+
+docker-compose.override.yml
+
+# Docker volumes
+**/data/
+
+
+# ==================================
+# Tests
+# ==================================
+
+.coverage
+htmlcov/
+
+.tox/
+.nox/
+
+
+# ==================================
+# IDE
+# ==================================
+
+# VS Code
+.vscode/
+
+# PyCharm / IntelliJ
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+
+# ==================================
+# OS
+# ==================================
+
+.DS_Store
+Thumbs.db
+
+
+# ==================================
+# Alembic
+# ==================================
+
+# Ne pas ignorer les migrations !
+# alembic/versions/ doit rester versionné
+
+
+# ==================================
+# Documentation générée
+# ==================================
+
+docs/_build/
+site/
+
+
+# ==================================
+# Secrets / certificats
+# ==================================
+
+*.pem
+*.key
+*.crt
+
+
+# ==================================
+# Fichiers générés par traitement
+# ==================================
+
+*.processed
+*.generated
