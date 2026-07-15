@@ -1,14 +1,7 @@
 from fastapi import FastAPI
 
+from app.api.routes import health
 
-app = FastAPI(
-    title="AsyncFlow API",
-    version="0.1.0"
-)
+app = FastAPI(title="AsyncFlow")
 
-
-@app.get("/health")
-def health_check():
-    return {
-        "status": "ok"
-    }
+app.include_router(health.router)
