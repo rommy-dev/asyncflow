@@ -56,3 +56,27 @@ def test_login_rejects_bad_credentials(
     )
 
     assert response.status_code == 401
+
+
+def _login(client: TestClient) -> str:
+    """Register USER, log in and return the token."""
+    client.post("/auth/register", json=USER)
+    response = client.post(
+        "/auth/login",
+        data={"username": USER["email"], "password": USER["password"]},
+    )
+    return response.json()["access_token"]
+
+
+def test_me_returns_the_current_user(client: TestClient) -> None:
+    token = _login(client)
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert response.json()["email"] == USER["email"]
+
+
+def test_me_requires_a_token(client: TestClient) -> None:
+    response = client.get("/auth/me")
+    assert response.status_code == 401

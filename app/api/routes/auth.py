@@ -10,6 +10,8 @@ from app.services.exceptions import (
     InvalidCredentialsError,
 )
 from app.services.user_service import authenticate_user, register_user
+from app.api.dependencies import get_current_user
+from app.models.user import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,3 +38,8 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     return TokenRead(access_token=create_access_token(user.id))
+
+
+@router.get("/me", response_model=UserRead)
+def read_me(current_user: User = Depends(get_current_user)):
+    return current_user
