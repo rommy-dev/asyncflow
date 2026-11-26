@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import app.models.file  # noqa: F401 — register models on Base.metadata
 import app.models.job  # noqa: F401
+import app.models.user  # noqa: F401
 from app.core.celery_app import celery_app
 from app.db.base import Base
 from app.db.session import get_db
