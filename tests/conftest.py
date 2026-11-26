@@ -8,6 +8,7 @@ from sqlalchemy import StaticPool, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 import app.models.file  # noqa: F401 — register models on Base.metadata
+import app.models.job  # noqa: F401
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -22,6 +23,19 @@ def _test_upload_dir(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, N
     monkeypatch.setattr("app.services.file_service.UPLOAD_DIR", TEST_UPLOAD_DIR)
     yield
     shutil.rmtree(TEST_UPLOAD_DIR, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def queued_tasks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple]:
+    """Record the tasks sent to the queue instead of contacting Redis."""
+    calls: list[tuple] = []
+    for name in ("process_image", "process_text", "process_csv"):
+        monkeypatch.setattr(
+            f"app.services.dispatch_service.{name}.delay",
+            lambda *args, name=name: calls.append((name, *args)),
+        )
+    monkeypatch.setattr("app.services.dispatch_service.RESULTS_DIR", tmp_path)
+    return calls
 
 
 @pytest.fixture()

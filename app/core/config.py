@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     postgres_password: str
     postgres_db: str
     database_url: str
+    redis_url: str
 
 
 settings = Settings()

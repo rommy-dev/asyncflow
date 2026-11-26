@@ -1,0 +1,128 @@
+import io
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.tasks.csv_tasks import process_csv
+from app.tasks.image_tasks import process_image
+from app.tasks.text_tasks import process_text
+
+TASKS = {
+    "process_image": process_image,
+    "process_text": process_text,
+    "process_csv": process_csv,
+}
+
+
+@pytest.fixture(autouse=True)
+def _worker_session(monkeypatch: pytest.MonkeyPatch, db_session: Session) -> None:
+    """Make the worker use the same in-memory database as the API."""
+    monkeypatch.setattr(
+        "app.services.job_service.SessionLocal",
+        sessionmaker(bind=db_session.get_bind()),
+    )
+
+
+def _upload(client: TestClient, name: str, content: bytes, content_type: str) -> str:
+    files = {"file": (name, io.BytesIO(content), content_type)}
+    response = client.post("/files/upload", files=files)
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def _run_queued(queued_tasks: list[tuple], db_session: Session) -> None:
+    [(name, *args)] = queued_tasks
+    TASKS[name].apply(args=args)
+    db_session.expire_all()
+
+
+def _png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (1600, 800)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "content_type", "expected"),
+    [
+        ("a.txt", b"un deux trois", "text/plain", {"word_count": 3, "char_count": 13}),
+        ("a.csv", b"a,b\n1,2", "text/csv", {"row_count": 1, "columns": ["a", "b"]}),
+    ],
+)
+def test_upload_is_processed(
+    client: TestClient,
+    db_session: Session,
+    queued_tasks: list[tuple],
+    name: str,
+    content: bytes,
+    content_type: str,
+    expected: dict,
+) -> None:
+    file_id = _upload(client, name, content, content_type)
+    _run_queued(queued_tasks, db_session)
+
+    response = client.get(f"/files/{file_id}/result")
+
+    assert response.json() == {"status": "done", "result": expected, "error": None}
+    assert client.get(f"/files/{file_id}").json()["status"] == "done"
+
+
+def test_image_is_resized(
+    client: TestClient, db_session: Session, queued_tasks: list[tuple]
+) -> None:
+    file_id = _upload(client, "no_extension", _png(), "image/png")
+    _run_queued(queued_tasks, db_session)
+
+    result = client.get(f"/files/{file_id}/result").json()["result"]
+
+    assert result["final_size"] == [800, 400]
+    assert Path(result["output_path"]).is_file()
+
+
+def test_invalid_image_fails(
+    client: TestClient, db_session: Session, queued_tasks: list[tuple]
+) -> None:
+    file_id = _upload(client, "broken.png", b"not an image", "image/png")
+    _run_queued(queued_tasks, db_session)
+
+    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+    file = client.get(f"/files/{file_id}").json()
+    assert file["status"] == "failed"
+    assert file["error_message"]
+
+
+def test_transient_error_is_retried_then_fails(
+    client: TestClient,
+    db_session: Session,
+    queued_tasks: list[tuple],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts = []
+
+    def _disk_error(path: str) -> dict:
+        attempts.append(path)
+        raise OSError("disk error")
+
+    monkeypatch.setattr("app.tasks.text_tasks.analyze_text", _disk_error)
+    file_id = _upload(client, "a.txt", b"x", "text/plain")
+    _run_queued(queued_tasks, db_session)
+
+    assert len(attempts) == 4  # first run and three retries
+    assert client.get(f"/files/{file_id}/result").json()["error"] == "disk error"
+
+
+def test_upload_survives_unavailable_queue(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _unavailable(*args: str) -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(
+        "app.services.dispatch_service.process_text.delay", _unavailable
+    )
+    file_id = _upload(client, "a.txt", b"x", "text/plain")
+
+    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"

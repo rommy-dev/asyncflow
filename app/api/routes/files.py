@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.file import FileRead
-from app.services import file_service
+from app.schemas.job import JobResultRead
+from app.services import dispatch_service, file_service, job_service
 from app.services.exceptions import (
     FileNotFoundError,
     UnsupportedFileTypeError,
@@ -20,6 +21,7 @@ def upload_file(file: UploadFile, db: Session = Depends(get_db)) -> FileRead:
         db_file = file_service.save_upload_file(file, db)
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
+    dispatch_service.start_processing(db_file, db)
     return db_file
 
 
@@ -36,13 +38,14 @@ def get_file(file_id: uuid.UUID, db: Session = Depends(get_db)) -> FileRead:
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
 
 
-@router.get("/{file_id}/result")
-def get_file_result(file_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+@router.get("/{file_id}/result", response_model=JobResultRead)
+def get_file_result(file_id: uuid.UUID, db: Session = Depends(get_db)):
     try:
         db_file = file_service.get_file_or_404(file_id, db)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
-    return {
-        "status": db_file.status,
-        "result": None,  # branché au Sprint 3 avec Celery
-    }
+    job = job_service.get_latest_job_for_file(db_file.id, db)
+    if job is None:
+        # Files uploaded before processing existed have no job.
+        return {"status": db_file.status.value, "result": None, "error": None}
+    return job
