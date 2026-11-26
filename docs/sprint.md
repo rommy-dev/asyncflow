@@ -3,20 +3,20 @@
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
 **Dernière mise à jour :** 2026-11-26
-**Sprint actif :** Sprint 4
+**Sprint actif :** Sprint 5
 
 ## Vue d'ensemble
 
-| Sprint | Thème | Statut |
-|---|---|---|
-| 1 | Foundations | Terminé |
-| 2 | File Management | Terminé |
-| 3 | Async Processing | Terminé |
-| 4 | Fiabilité et finition | En cours |
-| 5 | Authentification | Planifié |
-| 6 | Stockage objet (MinIO / S3) | Planifié |
-| 7 | Temps réel (WebSocket) | Planifié |
-| 8 | Monitoring et pipelines | Planifié |
+| Sprint | Thème                      | Statut    |
+| ------ | --------------------------- | --------- |
+| 1      | Foundations                 | Terminé  |
+| 2      | File Management             | Terminé  |
+| 3      | Async Processing            | Terminé  |
+| 4      | Fiabilité et finition      | Terminé   |
+| 5      | Authentification            | En cours |
+| 6      | Stockage objet (MinIO / S3) | Planifié |
+| 7      | Temps réel (WebSocket)     | Planifié |
+| 8      | Monitoring et pipelines     | Planifié |
 
 Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 4 à 8 sont une planification issue de la section « Évolutions prévues » de `project-overview.md` et peuvent être ajustés.
 
@@ -29,6 +29,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** disposer d'une API FastAPI qui démarre et communique avec PostgreSQL.
 
 **Livrables**
+
 - Projet initialisé avec `uv` (version Python dans `.python-version`).
 - Application FastAPI (`app/main.py`).
 - Configuration centralisée avec `pydantic-settings` (instance unique `settings`) et fichiers `.env` et `.env.example`.
@@ -38,11 +39,11 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Décisions techniques**
 
-| Décision | Raison |
-|---|---|
-| Migration initiale vide | Point d'ancrage propre dans l'historique |
-| `pool_pre_ping=True` | Résilience en production (connexions mortes) |
-| `pydantic-settings` | Source unique de configuration, facile à mocker en test |
+| Décision               | Raison                                                   |
+| ----------------------- | -------------------------------------------------------- |
+| Migration initiale vide | Point d'ancrage propre dans l'historique                 |
+| `pool_pre_ping=True`  | Résilience en production (connexions mortes)            |
+| `pydantic-settings`   | Source unique de configuration, facile à mocker en test |
 
 ---
 
@@ -53,6 +54,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** permettre l'upload et la consultation de fichiers.
 
 **Livrables**
+
 - Modèle `File` : clé primaire UUID, enum `FileStatus`, `server_default=func.now()`.
 - Schémas Pydantic.
 - Couche service : validation des types, noms de fichiers en UUID, écriture par chunks.
@@ -63,14 +65,14 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Décisions techniques**
 
-| Décision | Raison |
-|---|---|
-| UUID plutôt qu'auto-incrément | Pas d'énumération possible des ressources |
-| Noms de fichiers générés en UUID | Évite les collisions et l'injection de chemins |
-| Écriture par chunks | Pas de fichier entier chargé en mémoire |
-| `set` pour les content types autorisés | Recherche en O(1) |
-| SQLite en mémoire pour les tests | Tests indépendants de PostgreSQL |
-| Relecture des migrations autogénérées | Alembic peut produire des opérations inattendues |
+| Décision                                 | Raison                                            |
+| ----------------------------------------- | ------------------------------------------------- |
+| UUID plutôt qu'auto-incrément           | Pas d'énumération possible des ressources       |
+| Noms de fichiers générés en UUID       | Évite les collisions et l'injection de chemins   |
+| Écriture par chunks                      | Pas de fichier entier chargé en mémoire         |
+| `set` pour les content types autorisés | Recherche en O(1)                                 |
+| SQLite en mémoire pour les tests         | Tests indépendants de PostgreSQL                 |
+| Relecture des migrations autogénérées  | Alembic peut produire des opérations inattendues |
 
 ---
 
@@ -81,6 +83,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** exécuter les traitements en arrière-plan, sans bloquer l'API.
 
 **Livrables**
+
 - Redis ajouté dans Docker Compose.
 - Configuration Celery : `task_track_started=True`, `task_acks_late=True`.
 - Service worker Celery dédié.
@@ -91,14 +94,15 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Décisions techniques**
 
-| Décision | Raison |
-|---|---|
-| Logique dans les services, tâches Celery minces | Testable sans broker, pas de logique dupliquée |
-| Session DB propre au worker | Le worker est un processus séparé, il ne peut pas réutiliser la session d'une requête FastAPI |
-| `task_track_started=True` | Statut fiable pendant l'exécution |
-| `task_acks_late=True` | Une tâche n'est acquittée qu'après son exécution, donc pas perdue si le worker plante |
+| Décision                                        | Raison                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Logique dans les services, tâches Celery minces | Testable sans broker, pas de logique dupliquée                                                   |
+| Session DB propre au worker                      | Le worker est un processus séparé, il ne peut pas réutiliser la session d'une requête FastAPI |
+| `task_track_started=True`                      | Statut fiable pendant l'exécution                                                                |
+| `task_acks_late=True`                          | Une tâche n'est acquittée qu'après son exécution, donc pas perdue si le worker plante         |
 
 **Points à vérifier avant de clore définitivement**
+
 - Tests avec `task_always_eager = True`.
 - `GET /files/{id}/result` fonctionnel de bout en bout.
 
@@ -106,11 +110,12 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ## Sprint 4 — Fiabilité et finition
 
-**Statut :** En cours
+**Statut :** Terminé
 
 **Objectif :** rendre le pipeline asynchrone robuste et testé de bout en bout.
 
 **Livrables prévus**
+
 - Retry automatique Celery (`autoretry_for`, backoff exponentiel, `max_retries`).
 - Distinction entre erreurs temporaires (retry) et erreurs définitives (`failed`).
 - `GET /files/{id}/result` complet : résultat si `done`, erreur si `failed`, 409 si le traitement n'est pas terminé.
@@ -119,20 +124,22 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 - Pipeline CI : `ruff format --check`, `ruff check`, `pytest`.
 
 **Critères de fin**
-- [x] Un upload produit un résultat récupérable via l'API.
-- [x] Un traitement qui échoue passe en `failed` avec un message d'erreur consultable.
-- [x] Les tâches ont des tests automatisés.
-- [ ] La CI passe sur `develop`.
+
+- [X] Un upload produit un résultat récupérable via l'API.
+- [X] Un traitement qui échoue passe en `failed` avec un message d'erreur consultable.
+- [X] Les tâches ont des tests automatisés.
+- [X] La CI passe sur `develop`.
 
 ---
 
 ## Sprint 5 — Authentification
 
-**Statut :** Planifié
+**Statut :** En cours
 
 **Objectif :** associer chaque fichier à un utilisateur et protéger l'API.
 
 **Livrables prévus**
+
 - Modèle `User` et migration.
 - `app/core/security.py` : hash des mots de passe, création et vérification de JWT.
 - Endpoints d'inscription et de connexion.
@@ -141,6 +148,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 - Tests des accès autorisés et refusés.
 
 **Critères de fin**
+
 - [ ] Les routes `/files` exigent un token valide.
 - [ ] Un utilisateur ne peut pas lire les fichiers d'un autre.
 
@@ -153,12 +161,14 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** remplacer le stockage disque local par un stockage objet partagé entre l'API et les workers.
 
 **Livrables prévus**
+
 - Service MinIO dans Docker Compose.
 - Abstraction de stockage dans `app/services/` (interface commune disque local / S3).
 - Migration des chemins de fichiers en base.
 - URLs présignées pour le téléchargement des résultats.
 
 **Critères de fin**
+
 - [ ] L'API et le worker accèdent au même stockage sans volume partagé.
 - [ ] Un changement de backend de stockage ne touche pas les routes.
 
@@ -171,12 +181,14 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** notifier le client des changements de statut sans polling.
 
 **Livrables prévus**
+
 - Endpoint WebSocket de suivi d'un job.
 - Publication des changements d'état via Redis pub/sub depuis le worker.
 - Gestion de la déconnexion et de l'authentification sur le WebSocket.
 - Tests du flux de notification.
 
 **Critères de fin**
+
 - [ ] Un client connecté reçoit les transitions `pending`, `processing`, puis `done` ou `failed`.
 
 ---
@@ -188,11 +200,13 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 **Objectif :** observer le système et chaîner plusieurs traitements.
 
 **Livrables prévus**
+
 - Monitoring des workers : Flower, ou Prometheus et Grafana.
 - Pipelines multi-étapes avec `chain` et `group` Celery.
 - Documentation finale : README, schéma d'architecture, guide de lancement avec `docker compose up`.
 
 **Critères de fin**
+
 - [ ] L'état des queues et des workers est visible dans un tableau de bord.
 - [ ] Un pipeline à plusieurs étapes s'exécute et expose son état.
 - [ ] La documentation permet de lancer le projet depuis zéro.
