@@ -76,10 +76,11 @@ def test_image_is_resized(
     file_id = _upload(auth_client, "no_extension", _png(), "image/png")
     _run_queued(queued_tasks, db_session)
 
-    result = auth_client.get(f"/files/{file_id}/result").json()["result"]
+    body = auth_client.get(f"/files/{file_id}/result").json()
 
-    assert result["final_size"] == [800, 400]
-    assert Path(result["output_path"]).is_file()
+    assert body["status"] == "done", body  # shows the job error if it failed
+    assert body["result"]["final_size"] == [800, 400]
+    assert Path(body["result"]["output_path"]).is_file()
 
 
 def test_invalid_image_fails(
