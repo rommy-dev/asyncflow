@@ -25,6 +25,9 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+markers = [
+    "eager: execute all jobs immediately",
+]
 testpaths = ["tests"]
 pythonpath = ["."]
 

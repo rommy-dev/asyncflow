@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import app.models.file  # noqa: F401 — register models on Base.metadata
 import app.models.job  # noqa: F401
+from app.core.celery_app import celery_app
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -26,15 +27,23 @@ def _test_upload_dir(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, N
 
 
 @pytest.fixture(autouse=True)
-def queued_tasks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple]:
-    """Record the tasks sent to the queue instead of contacting Redis."""
+def queued_tasks(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> list[tuple]:
+    """Record the tasks sent to the queue instead of contacting Redis.
+
+    Tests marked with @pytest.mark.eager run the tasks immediately instead.
+    """
     calls: list[tuple] = []
+    monkeypatch.setattr("app.services.dispatch_service.RESULTS_DIR", tmp_path)
+    if request.node.get_closest_marker("eager"):
+        monkeypatch.setattr(celery_app.conf, "task_always_eager", True)
+        return calls
     for name in ("process_image", "process_text", "process_csv"):
         monkeypatch.setattr(
             f"app.services.dispatch_service.{name}.delay",
             lambda *args, name=name: calls.append((name, *args)),
         )
-    monkeypatch.setattr("app.services.dispatch_service.RESULTS_DIR", tmp_path)
     return calls
 
 

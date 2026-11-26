@@ -12,31 +12,46 @@ from app.services.job_service import update_job_status
 
 logger = get_task_logger(__name__)
 
-RETRY_DELAY_SECONDS = 5
 
+class JobTask(Task):
+    """Base Celery task with automatic retry and job failure handling.
 
-def _is_transient(exc: Exception) -> bool:
-    """Only I/O errors are worth retrying: a bad or missing file stays that way."""
-    return isinstance(exc, OSError) and not isinstance(
-        exc, (FileNotFoundError, UnidentifiedImageError)
-    )
+    Only I/O errors are worth retrying: a bad or missing file stays that way.
+    """
+
+    autoretry_for = (OSError,)
+    dont_autoretry_for = (FileNotFoundError, UnidentifiedImageError)
+    max_retries = 3
+    retry_backoff = 5
+    retry_jitter = True
+
+    def on_failure(self, exc, task_id, args, kwargs, einfo):
+        """Mark the job as failed after all retry attempts."""
+        job_id = args[0]
+
+        logger.error(
+            "event=job_failed job_id=%s error=%s",
+            job_id,
+            exc,
+        )
+
+        update_job_status(
+            job_id,
+            JobStatus.FAILED,
+            error=str(exc),
+        )
 
 
 def run_job(
-    task: Task, job_id: str, process: Callable[[], dict[str, Any]]
+    job_id: str, process: Callable[[], dict[str, Any]]
 ) -> dict[str, Any] | None:
     """Run a processing function and keep the job status up to date."""
-    logger.info("Job %s started", job_id)
+    logger.info("event=job_started job_id=%s", job_id)
     update_job_status(job_id, JobStatus.PROCESSING)
-    try:
-        result = process()
-    except Exception as exc:
-        if _is_transient(exc) and task.request.retries < task.max_retries:
-            logger.warning("Job %s will be retried: %s", job_id, exc)
-            raise task.retry(exc=exc, countdown=RETRY_DELAY_SECONDS)
-        logger.exception("Job %s failed", job_id)
-        update_job_status(job_id, JobStatus.FAILED, error=str(exc))
-        return None
+
+    result = process()
+
     update_job_status(job_id, JobStatus.DONE, result=result)
-    logger.info("Job %s done", job_id)
+    logger.info("event=job_done job_id=%s", job_id)
+
     return result
