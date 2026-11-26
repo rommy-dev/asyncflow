@@ -23,8 +23,8 @@ def test_health_returns_503_when_database_is_down(
     assert client.get("/health").status_code == 503
 
 
-def test_result_of_unknown_file_returns_404(client: TestClient) -> None:
-    response = client.get(f"/files/{uuid.uuid4()}/result")
+def test_result_of_unknown_file_returns_404(auth_client: TestClient) -> None:
+    response = auth_client.get(f"/files/{uuid.uuid4()}/result")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Fichier introuvable"}

@@ -77,3 +77,19 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as tc:
         yield tc
     app.dependency_overrides.clear()
+
+
+def login_headers(client: TestClient, email: str) -> dict[str, str]:
+    """Register a user, log in and return the Authorization header."""
+    password = "secret123"
+    client.post("/auth/register", json={"email": email, "password": password})
+    response = client.post(
+        "/auth/login", data={"username": email, "password": password}
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture()
+def auth_client(client: TestClient) -> TestClient:
+    client.headers.update(login_headers(client, "alice@example.com"))
+    return client

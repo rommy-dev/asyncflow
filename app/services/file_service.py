@@ -24,7 +24,8 @@ def validate_content_type(content_type: str | None) -> None:
         raise UnsupportedFileTypeError(content_type or "unknown")
 
 
-def save_upload_file(upload_file: UploadFile, db: Session) -> File:
+def save_upload_file(upload_file: UploadFile, user_id: uuid.UUID, db: Session) -> File:
+    """Save an uploaded file to disk and create a database record."""
     validate_content_type(upload_file.content_type)
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -41,6 +42,7 @@ def save_upload_file(upload_file: UploadFile, db: Session) -> File:
         filename=safe_name,
         content_type=upload_file.content_type,
         storage_path=str(destination),
+        user_id=user_id,
     )
     try:
         db.add(db_file)
@@ -54,12 +56,17 @@ def save_upload_file(upload_file: UploadFile, db: Session) -> File:
     return db_file
 
 
-def get_file_or_404(file_id: uuid.UUID, db: Session) -> File:
+def get_file_or_404(file_id: uuid.UUID, user_id: uuid.UUID, db: Session) -> File:
     db_file = db.get(File, file_id)
-    if db_file is None:
+    if db_file is None or db_file.user_id != user_id:
         raise FileNotFoundError
     return db_file
 
 
-def list_files(db: Session) -> list[File]:
-    return list(db.query(File).order_by(File.created_at.desc()).all())
+def list_files(user_id: uuid.UUID, db: Session) -> list[File]:
+    return list(
+        db.query(File)
+        .filter(File.user_id == user_id)
+        .order_by(File.created_at.desc())
+        .all()
+    )

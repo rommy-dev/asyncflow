@@ -1,7 +1,9 @@
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.security import decode_access_token
+from app.core.security import create_access_token, decode_access_token
 
 USER = {"email": "alice@example.com", "password": "secret123"}
 
@@ -79,4 +81,11 @@ def test_me_returns_the_current_user(client: TestClient) -> None:
 
 def test_me_requires_a_token(client: TestClient) -> None:
     response = client.get("/auth/me")
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("token", ["not-a-token", create_access_token(uuid.uuid4())])
+def test_me_rejects_an_unusable_token(client: TestClient, token: str) -> None:
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
     assert response.status_code == 401
