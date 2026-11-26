@@ -19,6 +19,7 @@ jobs:
       POSTGRES_DB: test
       DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
       REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: change-me-change-me-change-me-change-me
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
