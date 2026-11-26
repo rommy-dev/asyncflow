@@ -12,3 +12,11 @@ class UnsupportedFileTypeError(Exception):
 
 class JobNotFoundError(Exception):
     """Raised when a requested job does not exist."""
+
+
+class EmailAlreadyRegisteredError(Exception):
+    """Raised when a user tries to register with an email that already exists."""
+
+
+class InvalidCredentialsError(Exception):
+    """Raised when a user provides invalid credentials during login."""
