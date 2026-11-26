@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models.file import FileStatus
 from app.schemas.file import FileRead
 from app.schemas.job import JobResultRead
 from app.services import dispatch_service, file_service, job_service
@@ -44,6 +45,11 @@ def get_file_result(file_id: uuid.UUID, db: Session = Depends(get_db)):
         db_file = file_service.get_file_or_404(file_id, db)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
+    if db_file.status in (FileStatus.PENDING, FileStatus.PROCESSING):
+        raise HTTPException(
+            status_code=409,
+            detail="Le traitement du fichier n'est pas terminé",
+        )
     job = job_service.get_latest_job_for_file(db_file.id, db)
     if job is None:
         # Files uploaded before processing existed have no job.

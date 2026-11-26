@@ -114,6 +114,26 @@ def test_transient_error_is_retried_then_fails(
     assert client.get(f"/files/{file_id}/result").json()["error"] == "disk error"
 
 
+def test_permanent_error_is_not_retried(
+    client: TestClient,
+    db_session: Session,
+    queued_tasks: list[tuple],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts = []
+
+    def _missing_file(path: str) -> dict:
+        attempts.append(path)
+        raise FileNotFoundError("missing file")
+
+    monkeypatch.setattr("app.tasks.text_tasks.analyze_text", _missing_file)
+    file_id = _upload(client, "a.txt", b"x", "text/plain")
+    _run_queued(queued_tasks, db_session)
+
+    assert len(attempts) == 1
+    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+
+
 def test_upload_survives_unavailable_queue(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -126,3 +146,27 @@ def test_upload_survives_unavailable_queue(
     file_id = _upload(client, "a.txt", b"x", "text/plain")
 
     assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+
+
+def test_result_is_409_while_pending(client: TestClient) -> None:
+    file_id = _upload(client, "a.txt", b"x", "text/plain")
+
+    response = client.get(f"/files/{file_id}/result")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Le traitement du fichier n'est pas terminé"
+
+
+@pytest.mark.eager
+def test_upload_runs_whole_pipeline(client: TestClient) -> None:
+    file_id = _upload(
+        client,
+        "eager.txt",
+        b"un deux trois",
+        "text/plain",
+    )
+
+    response = client.get(f"/files/{file_id}/result")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"

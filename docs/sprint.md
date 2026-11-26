@@ -119,9 +119,9 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 - Pipeline CI : `ruff format --check`, `ruff check`, `pytest`.
 
 **Critères de fin**
-- [ ] Un upload produit un résultat récupérable via l'API.
-- [ ] Un traitement qui échoue passe en `failed` avec un message d'erreur consultable.
-- [ ] Les tâches ont des tests automatisés.
+- [x] Un upload produit un résultat récupérable via l'API.
+- [x] Un traitement qui échoue passe en `failed` avec un message d'erreur consultable.
+- [x] Les tâches ont des tests automatisés.
 - [ ] La CI passe sur `develop`.
 
 ---
