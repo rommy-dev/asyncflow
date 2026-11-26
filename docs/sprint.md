@@ -149,8 +149,17 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Critères de fin**
 
-- [ ] Les routes `/files` exigent un token valide.
-- [ ] Un utilisateur ne peut pas lire les fichiers d'un autre.
+- [X] Les routes `/files` exigent un token valide.
+- [X] Un utilisateur ne peut pas lire les fichiers d'un autre.
+
+**Décisions techniques**
+
+| Décision                                  | Raison                                                       |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| Mots de passe hachés avec Argon2          | Empreinte irréversible, lente à attaquer                     |
+| JWT signé (HS256) contenant l'id          | Pas de session en base, l'id ne change jamais                |
+| 404 pour le fichier d'un autre            | Ne révèle pas que la ressource existe                        |
+| `files.user_id` obligatoire               | Aucun fichier sans propriétaire                              |
 
 ---
 

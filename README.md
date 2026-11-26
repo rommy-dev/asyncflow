@@ -8,6 +8,12 @@ API de traitement de fichiers en arrière-plan (FastAPI, Celery, Redis, PostgreS
 cp .env.example .env
 ```
 
+Dans `.env`, remplacez la valeur de `JWT_SECRET_KEY` (clé qui signe les jetons) par le résultat de cette commande :
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
 ```bash
 docker compose up -d --build
 ```
@@ -17,6 +23,20 @@ docker compose exec api uv run alembic upgrade head
 ```
 
 L'API est disponible sur http://localhost:8000/docs.
+
+Si votre base contient des fichiers envoyés avant l'ajout de l'authentification, la migration échoue car ils n'ont pas de propriétaire. En développement, supprimez-les avant `alembic upgrade head` (suppression définitive, résultats compris) :
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM files"'
+```
+
+## Authentification
+
+- `POST /auth/register` : crée un compte à partir d'un JSON `email` et `password` (8 caractères minimum). Code 409 si l'email est déjà pris.
+- `POST /auth/login` : reçoit un formulaire `username` (l'email) et `password`, et renvoie un jeton valable 30 minutes.
+- `GET /auth/me` : renvoie l'utilisateur connecté.
+
+Les routes `/files` et `/jobs` exigent l'en-tête `Authorization: Bearer <jeton>`, sinon elles répondent 401. Chaque utilisateur ne voit que ses fichiers et leurs jobs : ceux des autres répondent 404. Sur `/docs`, utilisez le bouton **Authorize**.
 
 ## Utilisation
 
