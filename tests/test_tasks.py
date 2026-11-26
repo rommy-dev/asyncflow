@@ -53,7 +53,7 @@ def _png() -> bytes:
     ],
 )
 def test_upload_is_processed(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
     queued_tasks: list[tuple],
     name: str,
@@ -61,41 +61,42 @@ def test_upload_is_processed(
     content_type: str,
     expected: dict,
 ) -> None:
-    file_id = _upload(client, name, content, content_type)
+    file_id = _upload(auth_client, name, content, content_type)
     _run_queued(queued_tasks, db_session)
 
-    response = client.get(f"/files/{file_id}/result")
+    response = auth_client.get(f"/files/{file_id}/result")
 
     assert response.json() == {"status": "done", "result": expected, "error": None}
-    assert client.get(f"/files/{file_id}").json()["status"] == "done"
+    assert auth_client.get(f"/files/{file_id}").json()["status"] == "done"
 
 
 def test_image_is_resized(
-    client: TestClient, db_session: Session, queued_tasks: list[tuple]
+    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
 ) -> None:
-    file_id = _upload(client, "no_extension", _png(), "image/png")
+    file_id = _upload(auth_client, "no_extension", _png(), "image/png")
     _run_queued(queued_tasks, db_session)
 
-    result = client.get(f"/files/{file_id}/result").json()["result"]
+    body = auth_client.get(f"/files/{file_id}/result").json()
 
-    assert result["final_size"] == [800, 400]
-    assert Path(result["output_path"]).is_file()
+    assert body["status"] == "done", body  # shows the job error if it failed
+    assert body["result"]["final_size"] == [800, 400]
+    assert Path(body["result"]["output_path"]).is_file()
 
 
 def test_invalid_image_fails(
-    client: TestClient, db_session: Session, queued_tasks: list[tuple]
+    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
 ) -> None:
-    file_id = _upload(client, "broken.png", b"not an image", "image/png")
+    file_id = _upload(auth_client, "broken.png", b"not an image", "image/png")
     _run_queued(queued_tasks, db_session)
 
-    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
-    file = client.get(f"/files/{file_id}").json()
+    assert auth_client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+    file = auth_client.get(f"/files/{file_id}").json()
     assert file["status"] == "failed"
     assert file["error_message"]
 
 
 def test_transient_error_is_retried_then_fails(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
     queued_tasks: list[tuple],
     monkeypatch: pytest.MonkeyPatch,
@@ -107,15 +108,15 @@ def test_transient_error_is_retried_then_fails(
         raise OSError("disk error")
 
     monkeypatch.setattr("app.tasks.text_tasks.analyze_text", _disk_error)
-    file_id = _upload(client, "a.txt", b"x", "text/plain")
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
     _run_queued(queued_tasks, db_session)
 
     assert len(attempts) == 4  # first run and three retries
-    assert client.get(f"/files/{file_id}/result").json()["error"] == "disk error"
+    assert auth_client.get(f"/files/{file_id}/result").json()["error"] == "disk error"
 
 
 def test_permanent_error_is_not_retried(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
     queued_tasks: list[tuple],
     monkeypatch: pytest.MonkeyPatch,
@@ -127,15 +128,15 @@ def test_permanent_error_is_not_retried(
         raise FileNotFoundError("missing file")
 
     monkeypatch.setattr("app.tasks.text_tasks.analyze_text", _missing_file)
-    file_id = _upload(client, "a.txt", b"x", "text/plain")
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
     _run_queued(queued_tasks, db_session)
 
     assert len(attempts) == 1
-    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+    assert auth_client.get(f"/files/{file_id}/result").json()["status"] == "failed"
 
 
 def test_upload_survives_unavailable_queue(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    auth_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _unavailable(*args: str) -> None:
         raise ConnectionError
@@ -143,30 +144,30 @@ def test_upload_survives_unavailable_queue(
     monkeypatch.setattr(
         "app.services.dispatch_service.process_text.delay", _unavailable
     )
-    file_id = _upload(client, "a.txt", b"x", "text/plain")
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
 
-    assert client.get(f"/files/{file_id}/result").json()["status"] == "failed"
+    assert auth_client.get(f"/files/{file_id}/result").json()["status"] == "failed"
 
 
-def test_result_is_409_while_pending(client: TestClient) -> None:
-    file_id = _upload(client, "a.txt", b"x", "text/plain")
+def test_result_is_409_while_pending(auth_client: TestClient) -> None:
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
 
-    response = client.get(f"/files/{file_id}/result")
+    response = auth_client.get(f"/files/{file_id}/result")
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Le traitement du fichier n'est pas terminé"
 
 
 @pytest.mark.eager
-def test_upload_runs_whole_pipeline(client: TestClient) -> None:
+def test_upload_runs_whole_pipeline(auth_client: TestClient) -> None:
     file_id = _upload(
-        client,
+        auth_client,
         "eager.txt",
         b"un deux trois",
         "text/plain",
     )
 
-    response = client.get(f"/files/{file_id}/result")
+    response = auth_client.get(f"/files/{file_id}/result")
 
     assert response.status_code == 200
     assert response.json()["status"] == "done"

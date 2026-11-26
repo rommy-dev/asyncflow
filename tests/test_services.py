@@ -9,7 +9,12 @@ from app.services import job_service
 
 
 def _create_file(db: Session) -> File:
-    file = File(filename="a.txt", content_type="text/plain", storage_path="a.txt")
+    file = File(
+        filename="a.txt",
+        content_type="text/plain",
+        storage_path="a.txt",
+        user_id=uuid.uuid4(),
+    )
     db.add(file)
     db.commit()
     return file
