@@ -2,7 +2,7 @@
 
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
-**Dernière mise à jour :** 2026-11-26
+**Dernière mise à jour :** 2026-12-08
 **Sprint actif :** Sprint 6
 
 ## Vue d'ensemble
@@ -14,7 +14,7 @@ Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 | 3      | Async Processing            | Terminé  |
 | 4      | Fiabilité et finition      | Terminé   |
 | 5      | Authentification            | Terminé  |
-| 6      | Stockage objet (MinIO / S3) | En cours |
+| 6      | Stockage objet (SeaweedFS, API S3) | En cours |
 | 7      | Temps réel (WebSocket)     | Planifié |
 | 8      | Monitoring et pipelines     | Planifié |
 
@@ -163,7 +163,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ---
 
-## Sprint 6 — Stockage objet (MinIO / S3)
+## Sprint 6 — Stockage objet (SeaweedFS, API S3)
 
 **Statut :** En cours
 
@@ -171,7 +171,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Livrables prévus**
 
-- Service MinIO dans Docker Compose.
+- Service SeaweedFS dans Docker Compose (voir [la note de décision](adr/0001-stockage-objet.md)).
 - Abstraction de stockage dans `app/services/` (interface commune disque local / S3).
 - Migration des chemins de fichiers en base.
 - URLs présignées pour le téléchargement des résultats.
