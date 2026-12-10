@@ -230,7 +230,7 @@ Ce projet doit démontrer la capacité à concevoir un backend moderne avec :
 
 # 7. Évolutions prévues
 
-Les prochaines versions pourront intégrer :
+Ces évolutions ont été réalisées dans les sprints 4 à 8 (voir `sprint.md`) :
 
 - Stockage objet via l'API S3 (SeaweedFS).
 - Notifications temps réel via WebSocket.

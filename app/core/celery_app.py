@@ -15,6 +15,8 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
+    worker_send_task_events=True,  # lets Flower follow the tasks
+    task_send_sent_event=True,
     task_track_started=True,  # important pour le suivi de statut, cf étape 5
     # Une tâche non terminée est remise en file, y compris si son processus est tué.
     task_acks_late=True,

@@ -1,5 +1,6 @@
 import builtins
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
@@ -10,7 +11,7 @@ from app.db.session import get_db
 from app.models.file import File, FileStatus
 from app.models.user import User
 from app.schemas.file import FileRead
-from app.schemas.job import JobResultRead
+from app.schemas.job import JobResultRead, JobStepRead
 from app.services import dispatch_service, file_service, job_service
 from app.services.exceptions import (
     FileNotFoundError,
@@ -85,9 +86,25 @@ def get_file_result(
     return job
 
 
+@router.get("/{file_id}/steps", response_model=list[JobStepRead])
+def get_file_steps(
+    file_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """State of each pipeline step. Empty for a file processed in one step."""
+    try:
+        db_file = file_service.get_file_or_404(file_id, current_user.id, db)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
+    job = job_service.get_latest_job_for_file(db_file.id, db)
+    return job_service.get_steps(job.id, db) if job else []
+
+
 @router.get("/{file_id}/result/download", response_class=Response)
 def download_file_result(
     file_id: uuid.UUID,
+    variant: Literal["resized", "thumbnail"] = "resized",
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     storage: Storage = Depends(get_storage),
@@ -95,7 +112,8 @@ def download_file_result(
     """Download the file produced by the processing (images only)."""
     db_file = _get_processed_file(file_id, current_user.id, db)
     job = job_service.get_latest_job_for_file(db_file.id, db)
-    key = ((job and job.result) or {}).get("output_key")
+    field = "output_key" if variant == "resized" else "thumbnail_key"
+    key = ((job and job.result) or {}).get(field)
     missing = HTTPException(status_code=404, detail="Aucun fichier de résultat")
     if key is None:
         raise missing

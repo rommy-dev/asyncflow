@@ -85,7 +85,11 @@ def queued_tasks(
     if request.node.get_closest_marker("eager"):
         monkeypatch.setattr(celery_app.conf, "task_always_eager", True)
         return calls
-    for name in ("process_image", "process_text", "process_csv"):
+    monkeypatch.setattr(
+        "app.services.dispatch_service.start_image_pipeline",
+        lambda *args: calls.append(("image_pipeline", *args)),
+    )
+    for name in ("process_text", "process_csv"):
         monkeypatch.setattr(
             f"app.services.dispatch_service.{name}.delay",
             lambda *args, name=name: calls.append((name, *args)),

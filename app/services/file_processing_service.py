@@ -30,6 +30,11 @@ def analyze_csv(input_path: str) -> dict:
     return {"row_count": len(rows), "columns": columns}
 
 
+def inspect_image(input_path: str) -> dict:
+    with Image.open(input_path) as img:
+        return {"format": img.format, "original_size": img.size}
+
+
 def process_stored_file(
     storage: Storage, key: str, analyze: Callable[[str], dict]
 ) -> dict:
@@ -38,14 +43,16 @@ def process_stored_file(
         return analyze(str(path))
 
 
-def resize_stored_image(storage: Storage, input_key: str, output_key: str) -> dict:
+def resize_stored_image(
+    storage: Storage, input_key: str, output_key: str, size=(800, 800)
+) -> dict:
     """Resize a stored image and save the result back to the storage."""
     with (
         storage.local_path(input_key) as source,
         tempfile.TemporaryDirectory() as folder,
     ):
         output = Path(folder) / Path(output_key).name
-        result = resize_image(str(source), str(output))
+        result = resize_image(str(source), str(output), size)
         with output.open("rb") as buffer:
             storage.save(output_key, buffer)
     return {"output_key": output_key, "final_size": result["final_size"]}

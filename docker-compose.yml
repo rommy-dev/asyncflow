@@ -69,6 +69,20 @@ services:
       # Code only, for live reload. Files go through S3, not through a volume.
       - ./app:/app/app
 
+  flower:
+    image: asyncflow-app
+    command: uv run celery -A app.core.celery_app flower --port=5555
+    env_file:
+      - .env
+    ports:
+      # No login on this dashboard: reachable from this machine only.
+      - "127.0.0.1:5555:5555"
+    volumes:
+      - ./app:/app/app
+    depends_on:
+      redis:
+        condition: service_healthy
+
   seaweedfs:
     image: chrislusf/seaweedfs:4.57
     environment:

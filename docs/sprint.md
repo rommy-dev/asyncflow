@@ -3,7 +3,7 @@
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
 **Dernière mise à jour :** 2026-12-10
-**Sprint actif :** aucun (prochain : Sprint 8)
+**Sprint actif :** aucun, les huit sprints sont terminés
 
 ## Vue d'ensemble
 
@@ -16,7 +16,7 @@ Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 | 5      | Authentification            | Terminé  |
 | 6      | Stockage objet (SeaweedFS, API S3) | Terminé  |
 | 7      | Temps réel (WebSocket)     | Terminé  |
-| 8      | Monitoring et pipelines     | Planifié |
+| 8      | Monitoring et pipelines     | Terminé  |
 
 Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 4 à 8 sont une planification issue de la section « Évolutions prévues » de `project-overview.md` et peuvent être ajustés.
 
@@ -224,7 +224,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ## Sprint 8 — Monitoring et pipelines multi-étapes
 
-**Statut :** Planifié
+**Statut :** Terminé
 
 **Objectif :** observer le système et chaîner plusieurs traitements.
 
@@ -236,9 +236,18 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Critères de fin**
 
-- [ ] L'état des queues et des workers est visible dans un tableau de bord.
-- [ ] Un pipeline à plusieurs étapes s'exécute et expose son état.
-- [ ] La documentation permet de lancer le projet depuis zéro.
+- [X] L'état des queues et des workers est visible dans un tableau de bord.
+- [X] Un pipeline à plusieurs étapes s'exécute et expose son état.
+- [X] La documentation permet de lancer le projet depuis zéro.
+
+**Décisions techniques**
+
+| Décision                              | Raison                                                           |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| Flower plutôt que Prometheus/Grafana  | Prêt à l'emploi pour Celery, un seul service en plus             |
+| Flower limité à `127.0.0.1`           | Le tableau de bord n'a pas de mot de passe                       |
+| Table `job_steps`, une ligne par étape | Les étapes parallèles n'écrivent jamais la même ligne           |
+| Pipeline réservé aux images           | Texte et CSV n'ont qu'un seul traitement                         |
 
 ---
 
