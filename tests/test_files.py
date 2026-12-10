@@ -44,14 +44,14 @@ def test_upload_unsupported_content_type(auth_client: TestClient) -> None:
     assert response.status_code == 415
 
 
-def test_upload_saves_file_to_disk(auth_client: TestClient) -> None:
+def test_upload_saves_file_to_storage(auth_client: TestClient, tmp_path: Path) -> None:
     content = b"disk persistence check"
     auth_client.post(
         "/files/upload",
         files={"file": ("check.txt", io.BytesIO(content), "text/plain")},
     )
-    written_files = list(Path("test_uploads").iterdir())
-    assert len(written_files) >= 1
+    written_files = list((tmp_path / "storage" / "uploads").iterdir())
+    assert len(written_files) == 1
     assert written_files[0].read_bytes() == content
 
 

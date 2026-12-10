@@ -103,4 +103,4 @@ def get_storage() -> Storage:
             config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
         )
         return S3Storage(client, settings.s3_bucket)
-    return LocalStorage(Path("."))
+    return LocalStorage(Path(settings.local_storage_path))

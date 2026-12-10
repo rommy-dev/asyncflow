@@ -1,5 +1,11 @@
-from PIL import Image
 import csv
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+from PIL import Image
+
+from app.services.storage import Storage
 
 
 def resize_image(input_path: str, output_path: str, size=(800, 800)) -> dict:
@@ -22,3 +28,24 @@ def analyze_csv(input_path: str) -> dict:
         rows = list(reader)
     columns = reader.fieldnames or []
     return {"row_count": len(rows), "columns": columns}
+
+
+def process_stored_file(
+    storage: Storage, key: str, analyze: Callable[[str], dict]
+) -> dict:
+    """Give `analyze` a real local path to the stored file."""
+    with storage.local_path(key) as path:
+        return analyze(str(path))
+
+
+def resize_stored_image(storage: Storage, input_key: str, output_key: str) -> dict:
+    """Resize a stored image and save the result back to the storage."""
+    with (
+        storage.local_path(input_key) as source,
+        tempfile.TemporaryDirectory() as folder,
+    ):
+        output = Path(folder) / Path(output_key).name
+        result = resize_image(str(source), str(output))
+        with output.open("rb") as buffer:
+            storage.save(output_key, buffer)
+    return {"output_key": output_key, "final_size": result["final_size"]}
