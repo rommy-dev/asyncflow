@@ -1,7 +1,6 @@
 """Create the processing job of an uploaded file and send it to the queue."""
 
 import logging
-from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -14,16 +13,14 @@ from app.tasks.text_tasks import process_text
 
 logger = logging.getLogger(__name__)
 
-RESULTS_DIR = Path("results")
 IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png"}
 
 
 def _enqueue(job: Job, file: File) -> None:
     job_id = str(job.id)
     if file.content_type in IMAGE_EXTENSIONS:
-        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-        output_path = RESULTS_DIR / f"{job_id}{IMAGE_EXTENSIONS[file.content_type]}"
-        process_image.delay(job_id, file.storage_path, str(output_path))
+        output_key = f"results/{job_id}{IMAGE_EXTENSIONS[file.content_type]}"
+        process_image.delay(job_id, file.storage_path, output_key)
     elif file.content_type == "text/plain":
         process_text.delay(job_id, file.storage_path)
     elif file.content_type == "text/csv":

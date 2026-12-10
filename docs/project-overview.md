@@ -232,7 +232,7 @@ Ce projet doit démontrer la capacité à concevoir un backend moderne avec :
 
 Les prochaines versions pourront intégrer :
 
-- Stockage objet avec MinIO ou S3.
+- Stockage objet via l'API S3 (SeaweedFS).
 - Notifications temps réel via WebSocket.
 - Système de retry automatique avec Celery.
 - Authentification utilisateur.

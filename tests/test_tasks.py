@@ -1,11 +1,13 @@
 import io
-from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.services.storage import Storage
 from app.tasks.csv_tasks import process_csv
 from app.tasks.image_tasks import process_image
 from app.tasks.text_tasks import process_text
@@ -71,7 +73,10 @@ def test_upload_is_processed(
 
 
 def test_image_is_resized(
-    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
+    auth_client: TestClient,
+    db_session: Session,
+    queued_tasks: list[tuple],
+    storage: Storage,
 ) -> None:
     file_id = _upload(auth_client, "no_extension", _png(), "image/png")
     _run_queued(queued_tasks, db_session)
@@ -80,7 +85,9 @@ def test_image_is_resized(
 
     assert body["status"] == "done", body  # shows the job error if it failed
     assert body["result"]["final_size"] == [800, 400]
-    assert Path(body["result"]["output_path"]).is_file()
+    with storage.local_path(body["result"]["output_key"]) as path:
+        with Image.open(path) as image:
+            assert image.size == (800, 400)
 
 
 def test_invalid_image_fails(
@@ -171,3 +178,14 @@ def test_upload_runs_whole_pipeline(auth_client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json()["status"] == "done"
+
+
+def test_worker_knows_every_table() -> None:
+    """The worker never imports the routes, so run it in a fresh process."""
+    code = (
+        "from app.core.celery_app import celery_app\n"
+        "celery_app.loader.import_default_modules()\n"
+        "from app.db.base import Base\n"
+        "Base.metadata.sorted_tables\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

@@ -14,6 +14,7 @@ from app.services.exceptions import (
     FileNotFoundError,
     UnsupportedFileTypeError,
 )
+from app.services.storage import Storage, get_storage
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -23,10 +24,11 @@ def upload_file(
     file: UploadFile,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    storage: Storage = Depends(get_storage),
 ) -> FileRead:
     """Upload a file and start processing it."""
     try:
-        db_file = file_service.save_upload_file(file, current_user.id, db)
+        db_file = file_service.save_upload_file(file, current_user.id, db, storage)
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
     dispatch_service.start_processing(db_file, db)

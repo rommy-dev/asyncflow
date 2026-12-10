@@ -1,4 +1,3 @@
-import shutil
 import uuid
 from pathlib import Path
 
@@ -7,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.models.file import File
 from app.services.exceptions import FileNotFoundError, UnsupportedFileTypeError
+from app.services.storage import Storage
 
-UPLOAD_DIR = Path("uploads")
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "text/plain", "text/csv"}
 
 
@@ -24,24 +23,21 @@ def validate_content_type(content_type: str | None) -> None:
         raise UnsupportedFileTypeError(content_type or "unknown")
 
 
-def save_upload_file(upload_file: UploadFile, user_id: uuid.UUID, db: Session) -> File:
-    """Save an uploaded file to disk and create a database record."""
+def save_upload_file(
+    upload_file: UploadFile, user_id: uuid.UUID, db: Session, storage: Storage
+) -> File:
+    """Store an uploaded file and create a database record."""
     validate_content_type(upload_file.content_type)
-
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
     safe_name = _sanitize_filename(upload_file.filename)
     extension = Path(safe_name).suffix
-    unique_name = f"{uuid.uuid4()}{extension}"
-    destination = UPLOAD_DIR / unique_name
-
-    with destination.open("wb") as buffer:
-        shutil.copyfileobj(upload_file.file, buffer)
+    key = f"uploads/{uuid.uuid4()}{extension}"
+    storage.save(key, upload_file.file)
 
     db_file = File(
         filename=safe_name,
         content_type=upload_file.content_type,
-        storage_path=str(destination),
+        storage_path=key,
         user_id=user_id,
     )
     try:
@@ -49,7 +45,7 @@ def save_upload_file(upload_file: UploadFile, user_id: uuid.UUID, db: Session) -
         db.commit()
         db.refresh(db_file)
     except Exception:
-        destination.unlink(missing_ok=True)
+        storage.delete(key)
         db.rollback()
         raise
 

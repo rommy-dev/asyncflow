@@ -2,8 +2,8 @@
 
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
-**Dernière mise à jour :** 2026-11-26
-**Sprint actif :** Sprint 5
+**Dernière mise à jour :** 2026-12-08
+**Sprint actif :** Sprint 6
 
 ## Vue d'ensemble
 
@@ -13,8 +13,8 @@ Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 | 2      | File Management             | Terminé  |
 | 3      | Async Processing            | Terminé  |
 | 4      | Fiabilité et finition      | Terminé   |
-| 5      | Authentification            | En cours |
-| 6      | Stockage objet (MinIO / S3) | Planifié |
+| 5      | Authentification            | Terminé  |
+| 6      | Stockage objet (SeaweedFS, API S3) | En cours |
 | 7      | Temps réel (WebSocket)     | Planifié |
 | 8      | Monitoring et pipelines     | Planifié |
 
@@ -134,7 +134,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ## Sprint 5 — Authentification
 
-**Statut :** En cours
+**Statut :** Terminé
 
 **Objectif :** associer chaque fichier à un utilisateur et protéger l'API.
 
@@ -163,15 +163,15 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ---
 
-## Sprint 6 — Stockage objet (MinIO / S3)
+## Sprint 6 — Stockage objet (SeaweedFS, API S3)
 
-**Statut :** Planifié
+**Statut :** En cours
 
 **Objectif :** remplacer le stockage disque local par un stockage objet partagé entre l'API et les workers.
 
 **Livrables prévus**
 
-- Service MinIO dans Docker Compose.
+- Service SeaweedFS dans Docker Compose (voir [la note de décision](adr/0001-stockage-objet.md)).
 - Abstraction de stockage dans `app/services/` (interface commune disque local / S3).
 - Migration des chemins de fichiers en base.
 - URLs présignées pour le téléchargement des résultats.

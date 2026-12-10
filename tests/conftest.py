@@ -1,4 +1,3 @@
-import shutil
 from collections.abc import Generator
 from pathlib import Path
 
@@ -11,32 +10,34 @@ import app.models.file  # noqa: F401 — register models on Base.metadata
 import app.models.job  # noqa: F401
 import app.models.user  # noqa: F401
 from app.core.celery_app import celery_app
+from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-
-TEST_UPLOAD_DIR = Path("test_uploads")
+from app.services.storage import Storage, get_storage
 
 
 @pytest.fixture(autouse=True)
-def _test_upload_dir(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
-    """Redirect uploads to a temp directory and clean up after each test."""
-    TEST_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr("app.services.file_service.UPLOAD_DIR", TEST_UPLOAD_DIR)
-    yield
-    shutil.rmtree(TEST_UPLOAD_DIR, ignore_errors=True)
+def storage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Generator[Storage, None, None]:
+    """Give every test its own local storage folder."""
+    monkeypatch.setattr(settings, "storage_backend", "local")
+    monkeypatch.setattr(settings, "local_storage_path", str(tmp_path / "storage"))
+    get_storage.cache_clear()
+    yield get_storage()
+    get_storage.cache_clear()
 
 
 @pytest.fixture(autouse=True)
 def queued_tasks(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> list[tuple]:
     """Record the tasks sent to the queue instead of contacting Redis.
 
     Tests marked with @pytest.mark.eager run the tasks immediately instead.
     """
     calls: list[tuple] = []
-    monkeypatch.setattr("app.services.dispatch_service.RESULTS_DIR", tmp_path)
     if request.node.get_closest_marker("eager"):
         monkeypatch.setattr(celery_app.conf, "task_always_eager", True)
         return calls
