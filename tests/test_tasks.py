@@ -1,4 +1,6 @@
 import io
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -171,3 +173,14 @@ def test_upload_runs_whole_pipeline(auth_client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json()["status"] == "done"
+
+
+def test_worker_knows_every_table() -> None:
+    """The worker never imports the routes, so run it in a fresh process."""
+    code = (
+        "from app.core.celery_app import celery_app\n"
+        "celery_app.loader.import_default_modules()\n"
+        "from app.db.base import Base\n"
+        "Base.metadata.sorted_tables\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
