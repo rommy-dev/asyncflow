@@ -20,11 +20,11 @@ def _enqueue(job: Job, file: File) -> None:
     job_id = str(job.id)
     if file.content_type in IMAGE_EXTENSIONS:
         output_key = f"results/{job_id}{IMAGE_EXTENSIONS[file.content_type]}"
-        process_image.delay(job_id, file.storage_path, output_key)
+        process_image.delay(job_id, file.storage_key, output_key)
     elif file.content_type == "text/plain":
-        process_text.delay(job_id, file.storage_path)
+        process_text.delay(job_id, file.storage_key)
     elif file.content_type == "text/csv":
-        process_csv.delay(job_id, file.storage_path)
+        process_csv.delay(job_id, file.storage_key)
     else:
         raise ValueError(f"Aucun traitement pour le type {file.content_type}")
 

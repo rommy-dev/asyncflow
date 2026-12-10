@@ -1,11 +1,13 @@
+import builtins
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.db.session import get_db
-from app.models.file import FileStatus
+from app.models.file import File, FileStatus
 from app.models.user import User
 from app.schemas.file import FileRead
 from app.schemas.job import JobResultRead
@@ -55,14 +57,10 @@ def get_file(
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
 
 
-@router.get("/{file_id}/result", response_model=JobResultRead)
-def get_file_result(
-    file_id: uuid.UUID,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+def _get_processed_file(file_id: uuid.UUID, user_id: uuid.UUID, db: Session) -> File:
+    """Return the user's file, once its processing is over."""
     try:
-        db_file = file_service.get_file_or_404(file_id, current_user.id, db)
+        db_file = file_service.get_file_or_404(file_id, user_id, db)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Fichier introuvable") from exc
     if db_file.status in (FileStatus.PENDING, FileStatus.PROCESSING):
@@ -70,8 +68,44 @@ def get_file_result(
             status_code=409,
             detail="Le traitement du fichier n'est pas terminé",
         )
+    return db_file
+
+
+@router.get("/{file_id}/result", response_model=JobResultRead)
+def get_file_result(
+    file_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_file = _get_processed_file(file_id, current_user.id, db)
     job = job_service.get_latest_job_for_file(db_file.id, db)
     if job is None:
         # Files uploaded before processing existed have no job.
         return {"status": db_file.status.value, "result": None, "error": None}
     return job
+
+
+@router.get("/{file_id}/result/download", response_class=Response)
+def download_file_result(
+    file_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    storage: Storage = Depends(get_storage),
+) -> Response:
+    """Download the file produced by the processing (images only)."""
+    db_file = _get_processed_file(file_id, current_user.id, db)
+    job = job_service.get_latest_job_for_file(db_file.id, db)
+    key = ((job and job.result) or {}).get("output_key")
+    missing = HTTPException(status_code=404, detail="Aucun fichier de résultat")
+    if key is None:
+        raise missing
+
+    url = storage.download_url(key)
+    if url is not None:
+        return RedirectResponse(url)
+    try:
+        with storage.local_path(key) as path:
+            # Without a link the file is on this disk and outlives the block.
+            return FileResponse(path, filename=path.name)
+    except builtins.FileNotFoundError as exc:
+        raise missing from exc

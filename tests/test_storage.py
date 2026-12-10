@@ -2,7 +2,8 @@ import io
 
 import pytest
 
-from app.services.storage import LocalStorage, S3Storage
+from app.core.config import settings
+from app.services.storage import LocalStorage, S3Storage, get_storage
 from pathlib import Path
 
 from botocore.exceptions import ClientError, EndpointConnectionError
@@ -87,3 +88,21 @@ def test_s3_network_error_can_be_retried():
     with pytest.raises(OSError):
         with S3Storage(client, "bucket").local_path("a.txt"):
             pass
+
+
+def test_local_storage_has_no_direct_link(tmp_path):
+    assert LocalStorage(tmp_path).download_url("a.txt") is None
+
+
+def test_s3_link_uses_the_public_address(monkeypatch):
+    monkeypatch.setattr(settings, "storage_backend", "s3")
+    monkeypatch.setattr(settings, "s3_endpoint_url", "http://internal:8333")
+    monkeypatch.setattr(settings, "s3_public_url", "http://public.test:8333")
+    monkeypatch.setattr(settings, "s3_access_key", "key")
+    monkeypatch.setattr(settings, "s3_secret_key", "secret")
+    get_storage.cache_clear()
+
+    url = get_storage().download_url("results/a.png")
+
+    assert url.startswith("http://public.test:8333/asyncflow/results/a.png?")
+    assert "X-Amz-Expires=300" in url

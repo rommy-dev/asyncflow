@@ -42,6 +42,7 @@ Les routes `/files` et `/jobs` exigent l'en-tête `Authorization: Bearer <jeton>
 
 - `POST /files/upload` : envoie un fichier et lance son traitement.
 - `GET /files/{id}/result` : résultat si le traitement est `done`, message d'erreur s'il est `failed`, code 409 tant qu'il n'est pas terminé.
+- `GET /files/{id}/result/download` : télécharge l'image produite. Avec le stockage S3, répond par une redirection 307 vers une URL présignée valable 5 minutes.
 - `GET /jobs/{id}/result` : statut, résultat et erreur à partir de l'identifiant du job, sans 409.
 - `GET /health` : 503 si la base de données est indisponible.
 

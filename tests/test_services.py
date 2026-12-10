@@ -12,7 +12,7 @@ def _create_file(db: Session) -> File:
     file = File(
         filename="a.txt",
         content_type="text/plain",
-        storage_path="a.txt",
+        storage_key="a.txt",
         user_id=uuid.uuid4(),
     )
     db.add(file)
