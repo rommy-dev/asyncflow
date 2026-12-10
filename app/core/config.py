@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     s3_access_key: str = ""
     s3_secret_key: str = ""
     s3_bucket: str = "asyncflow"
+    s3_public_url: str = "http://localhost:8333"
+    s3_url_expiry_seconds: int = 300
     local_storage_path: str = "."
 
 

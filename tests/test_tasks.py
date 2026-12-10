@@ -7,10 +7,12 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.services.storage import Storage
+from app.main import app
+from app.services.storage import Storage, get_storage
 from app.tasks.csv_tasks import process_csv
 from app.tasks.image_tasks import process_image
 from app.tasks.text_tasks import process_text
+from tests.conftest import login_headers
 
 TASKS = {
     "process_image": process_image,
@@ -88,6 +90,35 @@ def test_image_is_resized(
     with storage.local_path(body["result"]["output_key"]) as path:
         with Image.open(path) as image:
             assert image.size == (800, 400)
+
+    download = auth_client.get(f"/files/{file_id}/result/download")
+    assert download.status_code == 200
+    assert Image.open(io.BytesIO(download.content)).size == (800, 400)
+
+    class LinkingStorage:
+        def download_url(self, key: str) -> str:
+            return f"http://s3.test/{key}"
+
+    app.dependency_overrides[get_storage] = LinkingStorage
+    redirect = auth_client.get(
+        f"/files/{file_id}/result/download", follow_redirects=False
+    )
+    assert redirect.status_code == 307
+    assert redirect.headers["location"].startswith("http://s3.test/results/")
+
+
+def test_download_is_refused_without_a_result_file(
+    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
+) -> None:
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
+    url = f"/files/{file_id}/result/download"
+    assert auth_client.get(url).status_code == 409
+
+    _run_queued(queued_tasks, db_session)
+    assert auth_client.get(url).status_code == 404
+
+    bob = login_headers(auth_client, "bob@example.com")
+    assert auth_client.get(url, headers=bob).status_code == 404
 
 
 def test_invalid_image_fails(

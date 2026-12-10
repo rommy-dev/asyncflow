@@ -37,7 +37,7 @@ def save_upload_file(
     db_file = File(
         filename=safe_name,
         content_type=upload_file.content_type,
-        storage_path=key,
+        storage_key=key,
         user_id=user_id,
     )
     try:

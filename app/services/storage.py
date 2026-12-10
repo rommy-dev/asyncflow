@@ -27,6 +27,10 @@ class Storage(ABC):
     @abstractmethod
     def delete(self, key: str) -> None: ...
 
+    @abstractmethod
+    def download_url(self, key: str) -> str | None:
+        """Temporary direct link, or None if the API must send the file itself."""
+
 
 @contextmanager
 def _translate_errors(key: str) -> Iterator[None]:
@@ -67,11 +71,16 @@ class LocalStorage(Storage):
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
 
+    def download_url(self, key: str) -> str | None:
+        return None
+
 
 class S3Storage(Storage):
-    def __init__(self, client, bucket: str) -> None:
+    def __init__(self, client, bucket: str, public_client=None) -> None:
         self.client = client
         self.bucket = bucket
+        # Signs the links given to users, who may reach S3 by another address.
+        self.public_client = public_client or client
 
     def save(self, key: str, source: BinaryIO) -> None:
         with _translate_errors(key):
@@ -89,18 +98,33 @@ class S3Storage(Storage):
         with _translate_errors(key):
             self.client.delete_object(Bucket=self.bucket, Key=key)
 
+    def download_url(self, key: str) -> str | None:
+        with _translate_errors(key):
+            return self.public_client.generate_presigned_url(
+                "get_object",
+                Params={"Bucket": self.bucket, "Key": key},
+                ExpiresIn=settings.s3_url_expiry_seconds,
+            )
+
+
+def _s3_client(endpoint_url: str):
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint_url,
+        aws_access_key_id=settings.s3_access_key,
+        aws_secret_access_key=settings.s3_secret_key,
+        region_name="us-east-1",
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+
 
 @lru_cache
 def get_storage() -> Storage:
     """Build the storage backend chosen in the settings."""
     if settings.storage_backend == "s3":
-        client = boto3.client(
-            "s3",
-            endpoint_url=settings.s3_endpoint_url,
-            aws_access_key_id=settings.s3_access_key,
-            aws_secret_access_key=settings.s3_secret_key,
-            region_name="us-east-1",
-            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        return S3Storage(
+            _s3_client(settings.s3_endpoint_url),
+            settings.s3_bucket,
+            public_client=_s3_client(settings.s3_public_url),
         )
-        return S3Storage(client, settings.s3_bucket)
     return LocalStorage(Path(settings.local_storage_path))

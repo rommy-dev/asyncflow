@@ -14,7 +14,7 @@ def _create_job(auth_client: TestClient, db: Session) -> Job:
     file = File(
         filename="a.txt",
         content_type="text/plain",
-        storage_path="a.txt",
+        storage_key="a.txt",
         user_id=user_id,
     )
     db.add(file)

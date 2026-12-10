@@ -26,7 +26,7 @@ class File(Base):
     )
     filename: Mapped[str] = mapped_column(String, nullable=False)
     content_type: Mapped[str] = mapped_column(String, nullable=False)
-    storage_path: Mapped[str] = mapped_column(String, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String, nullable=False)
     status: Mapped[FileStatus] = mapped_column(
         Enum(FileStatus), default=FileStatus.PENDING, nullable=False
     )
