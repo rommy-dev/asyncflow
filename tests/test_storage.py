@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import settings
 from app.services.storage import LocalStorage, S3Storage, get_storage
+from scripts.copy_local_files_to_s3 import copy_files
 from pathlib import Path
 
 from botocore.exceptions import ClientError, EndpointConnectionError
@@ -106,3 +107,13 @@ def test_s3_link_uses_the_public_address(monkeypatch):
 
     assert url.startswith("http://public.test:8333/asyncflow/results/a.png?")
     assert "X-Amz-Expires=300" in url
+
+
+def test_local_files_are_copied_under_the_same_keys(tmp_path):
+    local = LocalStorage(tmp_path)
+    local.save("uploads/a.txt", io.BytesIO(b"un"))
+    local.save("results/b.png", io.BytesIO(b"deux"))
+    client = FakeS3Client()
+
+    assert copy_files(tmp_path, S3Storage(client, "bucket")) == 2
+    assert client.objects == {"uploads/a.txt": b"un", "results/b.png": b"deux"}
