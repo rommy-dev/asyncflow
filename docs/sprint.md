@@ -3,7 +3,7 @@
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
 **Dernière mise à jour :** 2026-12-10
-**Sprint actif :** aucun (prochain : Sprint 7)
+**Sprint actif :** aucun (prochain : Sprint 8)
 
 ## Vue d'ensemble
 
@@ -15,7 +15,7 @@ Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 | 4      | Fiabilité et finition      | Terminé   |
 | 5      | Authentification            | Terminé  |
 | 6      | Stockage objet (SeaweedFS, API S3) | Terminé  |
-| 7      | Temps réel (WebSocket)     | Planifié |
+| 7      | Temps réel (WebSocket)     | Terminé  |
 | 8      | Monitoring et pipelines     | Planifié |
 
 Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 4 à 8 sont une planification issue de la section « Évolutions prévues » de `project-overview.md` et peuvent être ajustés.
@@ -195,7 +195,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ## Sprint 7 — Temps réel (WebSocket)
 
-**Statut :** Planifié
+**Statut :** Terminé
 
 **Objectif :** notifier le client des changements de statut sans polling.
 
@@ -208,7 +208,17 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Critères de fin**
 
-- [ ] Un client connecté reçoit les transitions `pending`, `processing`, puis `done` ou `failed`.
+- [X] Un client connecté reçoit les transitions `pending`, `processing`, puis `done` ou `failed`.
+
+**Décisions techniques**
+
+| Décision                                      | Raison                                                      |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| Suivi par fichier (`/files/{id}/ws`)          | Le client reçoit l'id du fichier à l'envoi, pas celui du job |
+| Jeton dans le premier message                 | Un navigateur ne peut pas ajouter d'en-tête, et l'URL est journalisée |
+| Abonnement avant la lecture de l'état         | Aucun changement ne se perd entre les deux                  |
+| Relecture de la base après 15 s de silence    | Redis pub/sub ne rejoue pas un message perdu                |
+| Échec de publication ignoré (avec un log)     | Une notification ne doit pas faire échouer un traitement    |
 
 ---
 
