@@ -2,8 +2,8 @@
 
 Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 
-**Dernière mise à jour :** 2026-12-08
-**Sprint actif :** Sprint 6
+**Dernière mise à jour :** 2026-12-10
+**Sprint actif :** aucun (prochain : Sprint 7)
 
 ## Vue d'ensemble
 
@@ -14,7 +14,7 @@ Ce document suit l'avancement du projet du sprint 1 au sprint 8.
 | 3      | Async Processing            | Terminé  |
 | 4      | Fiabilité et finition      | Terminé   |
 | 5      | Authentification            | Terminé  |
-| 6      | Stockage objet (SeaweedFS, API S3) | En cours |
+| 6      | Stockage objet (SeaweedFS, API S3) | Terminé  |
 | 7      | Temps réel (WebSocket)     | Planifié |
 | 8      | Monitoring et pipelines     | Planifié |
 
@@ -165,7 +165,7 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 ## Sprint 6 — Stockage objet (SeaweedFS, API S3)
 
-**Statut :** En cours
+**Statut :** Terminé
 
 **Objectif :** remplacer le stockage disque local par un stockage objet partagé entre l'API et les workers.
 
@@ -178,8 +178,18 @@ Les sprints 1 à 3 sont documentés à partir du travail réalisé. Les sprints 
 
 **Critères de fin**
 
-- [ ] L'API et le worker accèdent au même stockage sans volume partagé.
-- [ ] Un changement de backend de stockage ne touche pas les routes.
+- [X] L'API et le worker accèdent au même stockage sans volume partagé.
+- [X] Un changement de backend de stockage ne touche pas les routes.
+
+**Décisions techniques**
+
+| Décision                                     | Raison                                                          |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| Interface `Storage` (disque local ou S3)     | Le reste du code ne connaît pas le backend                      |
+| Clés en base plutôt que chemins              | Valables quel que soit le stockage                              |
+| Erreurs S3 traduites en erreurs Python       | `OSError` est relancée, `FileNotFoundError` ne l'est pas        |
+| Deux adresses S3 (interne et publique)       | L'adresse fait partie de la signature d'une URL présignée       |
+| Seul le dossier `app/` est monté dans Docker | Rechargement du code en développement, sans partage de données   |
 
 ---
 

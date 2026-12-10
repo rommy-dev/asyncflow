@@ -30,6 +30,18 @@ Si votre base contient des fichiers envoyés avant l'ajout de l'authentification
 docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM files"'
 ```
 
+## Stockage des fichiers
+
+Avec Docker Compose, l'API et le worker enregistrent les fichiers dans SeaweedFS (API S3) et ne partagent aucun dossier de données. Les clés `S3_ACCESS_KEY` et `S3_SECRET_KEY` du fichier `.env` protègent ce stockage.
+
+Hors Docker Compose, `STORAGE_BACKEND=local` (valeur par défaut) écrit sur le disque.
+
+Si vous avez des fichiers dans `uploads/` ou `results/` d'une ancienne version, copiez-les une fois vers SeaweedFS (rien n'est supprimé) :
+
+```bash
+STORAGE_BACKEND=s3 S3_ENDPOINT_URL=http://localhost:8333 uv run python -m scripts.copy_local_files_to_s3
+```
+
 ## Authentification
 
 - `POST /auth/register` : crée un compte à partir d'un JSON `email` et `password` (8 caractères minimum). Code 409 si l'email est déjà pris.
