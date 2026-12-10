@@ -1,4 +1,9 @@
+import asyncio
+import queue
+import time
+from collections import defaultdict
 from collections.abc import Generator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
@@ -14,6 +19,8 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
+from app.services import notification_service
+from app.services.notification_service import get_subscriber
 from app.services.storage import Storage, get_storage
 
 
@@ -27,6 +34,43 @@ def storage(
     get_storage.cache_clear()
     yield get_storage()
     get_storage.cache_clear()
+
+
+class FakeEventBus:
+    """In-memory stand-in for Redis pub/sub."""
+
+    def __init__(self) -> None:
+        self.subscribers: defaultdict[str, list[queue.Queue]] = defaultdict(list)
+
+    def publish(self, file_id, event: dict) -> None:
+        for events in self.subscribers.get(str(file_id), []):
+            events.put(event)
+
+    @asynccontextmanager
+    async def subscribe(self, file_id):
+        events: queue.Queue = queue.Queue()
+        self.subscribers[str(file_id)].append(events)
+
+        class Subscription:
+            async def next_event(self, timeout: float) -> dict | None:
+                deadline = time.monotonic() + timeout
+                while events.empty() and time.monotonic() < deadline:
+                    await asyncio.sleep(0.01)
+                return None if events.empty() else events.get()
+
+        try:
+            yield Subscription()
+        finally:
+            self.subscribers[str(file_id)].remove(events)
+
+
+@pytest.fixture(autouse=True)
+def event_bus(monkeypatch: pytest.MonkeyPatch) -> Generator[FakeEventBus, None, None]:
+    bus = FakeEventBus()
+    monkeypatch.setattr(notification_service, "publish_job_event", bus.publish)
+    app.dependency_overrides[get_subscriber] = lambda: bus.subscribe
+    yield bus
+    app.dependency_overrides.pop(get_subscriber, None)
 
 
 @pytest.fixture(autouse=True)

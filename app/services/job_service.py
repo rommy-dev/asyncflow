@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.models.file import File, FileStatus
 from app.models.job import Job, JobStatus
+from app.services import notification_service
 from app.services.exceptions import JobNotFoundError
 
 
@@ -51,4 +52,9 @@ def update_job_status(
         if job is None:
             return
         apply_job_status(job, status, db, result=result, error=error)
+        file_id = job.file_id
         db.commit()
+    # After the commit: whoever is notified must find the same state in database.
+    notification_service.publish_job_event(
+        file_id, {"status": status.value, "result": result, "error": error}
+    )

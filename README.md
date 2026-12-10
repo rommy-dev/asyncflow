@@ -42,6 +42,14 @@ Si vous avez des fichiers dans `uploads/` ou `results/` d'une ancienne version, 
 STORAGE_BACKEND=s3 S3_ENDPOINT_URL=http://localhost:8333 uv run python -m scripts.copy_local_files_to_s3
 ```
 
+## Suivi en temps réel
+
+`ws://localhost:8000/files/{id}/ws` envoie l'état du traitement à chaque changement, sans que le client ait à redemander.
+
+1. Après la connexion, envoyez `{"token": "<jeton>"}` dans les 10 secondes. Le jeton ne passe pas dans l'URL pour ne pas finir dans les logs.
+2. Le serveur envoie l'état actuel, puis les suivants : `{"status": ..., "result": ..., "error": ...}`.
+3. Il ferme la connexion après `done` ou `failed` (code 1000). Code 1008 : jeton refusé ou fichier introuvable. Code 1011 : Redis indisponible.
+
 ## Authentification
 
 - `POST /auth/register` : crée un compte à partir d'un JSON `email` et `password` (8 caractères minimum). Code 409 si l'email est déjà pris.
