@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models.file import File, FileStatus
-from app.models.job import Job, JobStatus
+from app.models.job import Job, JobStatus, JobStep
 from app.services import notification_service
 from app.services.exceptions import JobNotFoundError
 
@@ -58,3 +58,42 @@ def update_job_status(
     notification_service.publish_job_event(
         file_id, {"status": status.value, "result": result, "error": error}
     )
+
+
+def create_steps(job_id: uuid.UUID, names: tuple[str, ...], db: Session) -> None:
+    """Declare the steps as pending. The caller commits."""
+    db.add_all(
+        JobStep(job_id=job_id, name=name, position=position)
+        for position, name in enumerate(names)
+    )
+
+
+def get_steps(job_id: uuid.UUID, db: Session) -> list[JobStep]:
+    query = select(JobStep).where(JobStep.job_id == job_id).order_by(JobStep.position)
+    return list(db.scalars(query))
+
+
+def update_step(
+    job_id: str,
+    name: str,
+    status: JobStatus,
+    result: dict[str, Any] | None = None,
+    error: str | None = None,
+) -> None:
+    with SessionLocal() as db:
+        step = db.get(JobStep, (uuid.UUID(job_id), name))
+        if step is None:
+            return
+        step.status = status
+        step.result = result
+        step.error = error
+        db.commit()
+
+
+def get_step_results(job_id: str) -> dict[str, Any]:
+    """Merge the results of all the steps of a job."""
+    with SessionLocal() as db:
+        merged: dict[str, Any] = {}
+        for step in get_steps(uuid.UUID(job_id), db):
+            merged.update(step.result or {})
+        return merged

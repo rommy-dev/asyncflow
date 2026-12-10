@@ -1,19 +1,21 @@
+import contextlib
 import io
 import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import UnidentifiedImageError
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import settings
 from app.services import notification_service
 from app.services.notification_service import publish_job_event
-from app.tasks.image_tasks import process_image
+from app.tasks.image_tasks import image_pipeline
 from app.tasks.text_tasks import process_text
 from tests.conftest import FakeEventBus, login_headers
 
-TASKS = {"process_text": process_text, "process_image": process_image}
+TASKS = {"process_text": process_text}
 
 
 @pytest.fixture(autouse=True)
@@ -31,7 +33,12 @@ def _upload(client: TestClient, content_type: str = "text/plain") -> str:
 
 def _run(queued_tasks: list[tuple]) -> None:
     [(name, *args)] = queued_tasks
-    TASKS[name].apply(args=args)
+    if name == "image_pipeline":
+        # A real worker records the failure and stops; run inline, it also raises.
+        with contextlib.suppress(UnidentifiedImageError):
+            image_pipeline(*args).apply()
+    else:
+        TASKS[name].apply(args=args)
 
 
 def _token(client: TestClient) -> str:

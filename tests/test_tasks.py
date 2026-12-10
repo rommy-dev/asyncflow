@@ -1,21 +1,21 @@
+import contextlib
 import io
 import subprocess
 import sys
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import app
 from app.services.storage import Storage, get_storage
 from app.tasks.csv_tasks import process_csv
-from app.tasks.image_tasks import process_image
+from app.tasks.image_tasks import image_pipeline
 from app.tasks.text_tasks import process_text
 from tests.conftest import login_headers
 
 TASKS = {
-    "process_image": process_image,
     "process_text": process_text,
     "process_csv": process_csv,
 }
@@ -39,7 +39,12 @@ def _upload(client: TestClient, name: str, content: bytes, content_type: str) ->
 
 def _run_queued(queued_tasks: list[tuple], db_session: Session) -> None:
     [(name, *args)] = queued_tasks
-    TASKS[name].apply(args=args)
+    if name == "image_pipeline":
+        # A real worker records the failure and stops; run inline, it also raises.
+        with contextlib.suppress(UnidentifiedImageError):
+            image_pipeline(*args).apply()
+    else:
+        TASKS[name].apply(args=args)
     db_session.expire_all()
 
 
@@ -220,3 +225,46 @@ def test_worker_knows_every_table() -> None:
         "Base.metadata.sorted_tables\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def _steps(client: TestClient, file_id: str) -> dict[str, str]:
+    response = client.get(f"/files/{file_id}/steps")
+    return {step["name"]: step["status"] for step in response.json()}
+
+
+def test_image_pipeline_exposes_its_steps(
+    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
+) -> None:
+    file_id = _upload(auth_client, "a.png", _png(), "image/png")
+    names = ["inspect", "resize", "thumbnail", "finalize"]
+    assert _steps(auth_client, file_id) == dict.fromkeys(names, "pending")
+
+    _run_queued(queued_tasks, db_session)
+
+    assert _steps(auth_client, file_id) == dict.fromkeys(names, "done")
+    result = auth_client.get(f"/files/{file_id}/result").json()["result"]
+    assert result["format"] == "PNG"
+    assert result["original_size"] == [1600, 800]
+    thumbnail = auth_client.get(
+        f"/files/{file_id}/result/download?variant=thumbnail"
+    ).content
+    assert Image.open(io.BytesIO(thumbnail)).size == (200, 100)
+
+
+def test_failed_step_stops_the_pipeline(
+    auth_client: TestClient, db_session: Session, queued_tasks: list[tuple]
+) -> None:
+    file_id = _upload(auth_client, "broken.png", b"not an image", "image/png")
+
+    _run_queued(queued_tasks, db_session)
+
+    steps = _steps(auth_client, file_id)
+    assert steps["inspect"] == "failed"
+    assert steps["finalize"] == "pending"
+    assert auth_client.get(f"/files/{file_id}").json()["status"] == "failed"
+
+
+def test_single_step_files_have_no_steps(auth_client: TestClient) -> None:
+    file_id = _upload(auth_client, "a.txt", b"x", "text/plain")
+
+    assert _steps(auth_client, file_id) == {}
